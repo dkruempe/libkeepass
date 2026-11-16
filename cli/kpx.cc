@@ -212,6 +212,9 @@ int RunGenerate(const Options& opt) {
   return 0;
 }
 
+// Entry point for a fully parsed command line. Validates the mutually
+// exclusive password options, opens the database once, and dispatches to the
+// handler for the requested command. Returns the process exit status.
 int Run(const Options& opt, const char* argv0) {
   if (opt.help) {
     PrintUsage(argv0, std::cout);
@@ -226,6 +229,8 @@ int Run(const Options& opt, const char* argv0) {
   if (opt.generate > 0 && opt.command.empty() && opt.input.empty())
     return RunGenerate(opt);
 
+  // Exactly one password source may be given; accepting several would make it
+  // ambiguous which secret is used to derive the key.
   if (!opt.password.empty() && (!opt.password_file.empty() || opt.password_stdin)) {
     std::cerr << "error: use only one of --password, --password-file and --password-stdin\n";
     return 1;
@@ -269,6 +274,8 @@ int Run(const Options& opt, const char* argv0) {
     return 1;
   }
 
+  // Commands that modify the database first need it open; each handler reports
+  // its own success or error status.
   if (opt.command == "add")
     return RunAdd(opt, keeper, db.get());
   if (opt.command == "update")
@@ -283,6 +290,9 @@ int Run(const Options& opt, const char* argv0) {
     return RunMerge(opt, password, keeper, db.get());
   if (opt.command == "purge")
     return RunPurge(opt, keeper, db.get());
+
+  // Read-only commands select a starting group; an unknown --group is an
+  // error rather than a silent fallback to the root group.
   if (opt.command == "history" || opt.command == "otp") {
     std::shared_ptr<keepass::Group> start = db->root();
     if (!opt.group.empty()) {

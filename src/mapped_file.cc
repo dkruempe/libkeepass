@@ -138,18 +138,16 @@ std::streampos mapped_istreambuf::seekoff(std::streamoff off, std::ios_base::see
   if ((which & std::ios_base::in) == 0)
     return {std::streamoff{-1}};
 
+  // Compare instead of switching: an if/else chain keeps the enum comparison
+  // visible and avoids relying on the enumeration's underlying integer type.
   std::streamoff base = 0;
-  switch (way) {
-  case std::ios_base::beg:
+  if (way == std::ios_base::beg) {
     base = 0;
-    break;
-  case std::ios_base::cur:
+  } else if (way == std::ios_base::cur) {
     base = gptr() - eback();
-    break;
-  case std::ios_base::end:
+  } else if (way == std::ios_base::end) {
     base = end_ - begin_;
-    break;
-  default:
+  } else {
     return {std::streamoff{-1}};
   }
 

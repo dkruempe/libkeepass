@@ -91,7 +91,10 @@ std::optional<uint32_t> ParseUInt32(const std::string& value) {
 std::string UriDecode(const std::string& value) {
   std::string decoded;
   decoded.reserve(value.size());
-  for (std::size_t i = 0; i < value.size(); ++i) {
+  // Advance the cursor explicitly: a percent escape consumes three input
+  // characters, so the position is not always incremented by exactly one.
+  std::size_t i = 0;
+  while (i < value.size()) {
     if (value[i] == '%' && i + 2 < value.size()) {
       const auto hex = [](char c) -> int {
         if (c >= '0' && c <= '9')
@@ -106,11 +109,12 @@ std::string UriDecode(const std::string& value) {
       const int lo = hex(value[i + 2]);
       if (hi >= 0 && lo >= 0) {
         decoded.push_back(static_cast<char>((hi << 4) | lo));
-        i += 2;
+        i += 3;
         continue;
       }
     }
     decoded.push_back(value[i] == '+' ? ' ' : value[i]);
+    ++i;
   }
   return decoded;
 }
