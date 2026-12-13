@@ -57,6 +57,12 @@ ctest --test-dir build --output-on-failure
 
 The `kpx` command line tool is built from `cli/` and the tests from `test/`; a full build also verifies that the library links correctly in both.
 
+Unified quality profile (global runner, detects this repository):
+
+```sh
+python3 ~/.config/opencode/skills/quality-gates/scripts/quality-check.py fast|standard|full
+```
+
 ### Before You Submit
 
 1. The whole test suite must pass: `ctest --test-dir build --output-on-failure`.
