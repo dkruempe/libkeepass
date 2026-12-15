@@ -50,23 +50,32 @@ std::shared_ptr<Group> KdbxXml::ParseGroup(const pugi::xml_node& group_node,
   // (fuzzer finding: a nested group reusing an ancestor's UUID caused
   // unbounded recursion in WriteGroup), so reject it.
   const std::string group_id = group_node.child_value("UUID");
-  if (!group_id.empty() && !parsed_group_ids_.insert(group_id).second)
-    throw FormatError("Duplicate group UUID in KDBX XML.");
 
+  // Groups without a UUID must not share the empty pool key: reusing a pooled
+  // instance for an empty UUID turned nested groups into a self-cycle. Keep
+  // the generated random UUID for UUID-less groups instead.
   std::shared_ptr<Group> group;
-  auto pool_it = group_pool_.find(group_id);
-  if (pool_it == group_pool_.end()) {
+  if (group_id.empty()) {
     group = std::make_shared<Group>();
-    group_pool_.insert(std::make_pair(group_id, group));
   } else {
-    group = pool_it->second;
+    if (!parsed_group_ids_.insert(group_id).second)
+      throw FormatError("Duplicate group UUID in KDBX XML.");
+
+    auto pool_it = group_pool_.find(group_id);
+    if (pool_it == group_pool_.end()) {
+      group = std::make_shared<Group>();
+      group_pool_.insert(std::make_pair(group_id, group));
+    } else {
+      group = pool_it->second;
+    }
+
+    std::array<uint8_t, 16> group_uuid = {0};
+    base64_decode<bounds_checked_iterator<std::array<uint8_t, 16>>, unsigned char>(
+        group_id, bounds_checked(group_uuid));
+    group->set_uuid(group_uuid);
   }
 
-  std::array<uint8_t, 16> uuid = {0};
-  base64_decode<bounds_checked_iterator<std::array<uint8_t, 16>>, unsigned char>(
-      group_node.child_value("UUID"), bounds_checked(uuid));
-
-  group->set_uuid(uuid);
+  std::array<uint8_t, 16> uuid = group->uuid();
   group->set_name(group_node.child_value("Name"));
   group->set_notes(group_node.child_value("Notes"));
   group->set_tags(TagsFromXml(group_node.child_value("Tags")));

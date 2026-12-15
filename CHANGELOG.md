@@ -163,6 +163,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   made the object graph cyclic and recursed without bound in
   `KdbxXml::WriteGroup` (found by `fuzz_xml`); regression test in
   `test/robustness.cc`.
+- Nested groups without a `<UUID>` element or with an empty UUID no longer
+  share the empty key in the group pool, which also created a self-cycle and
+  overflowed the stack in `KdbxXml::WriteGroup`. UUID-less groups now keep
+  their generated random UUID; regression test in `test/robustness.cc`.
 
 ### Changed
 

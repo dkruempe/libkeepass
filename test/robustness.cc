@@ -337,6 +337,43 @@ TEST(RobustnessTest, KdbxXmlDuplicateGroupUuidRejected) {
   EXPECT_THROW(parser.Parse(input, obfuscator, db), FormatError);
 }
 
+TEST(RobustnessTest, KdbxXmlNestedGroupsWithoutUuidDoNotCreateCycle) {
+  // Groups without a UUID used to share the empty key in group_pool_, so a
+  // nested UUID-less group reused its ancestor instance and WriteGroup recursed
+  // until the stack overflowed (fuzzer finding in fuzz_xml).
+  const std::string xml = R"(<?xml version="1.0" encoding="utf-8"?>
+<KeePassFile>
+  <Meta><Generator>test</Generator></Meta>
+  <Root>
+    <Group>
+      <UUID></UUID>
+      <Name>root</Name>
+      <Group>
+        <UUID></UUID>
+        <Name>child</Name>
+      </Group>
+    </Group>
+  </Root>
+</KeePassFile>)";
+
+  KdbxXml parser;
+  parser.set_kdbx4(true);
+  std::istringstream input(xml);
+  Database db;
+  const std::array<uint8_t, 32> key{};
+  RandomObfuscator obfuscator(RandomObfuscator::Type::kSalsa20, key);
+
+  ASSERT_NO_THROW(parser.Parse(input, obfuscator, db));
+  ASSERT_NE(db.root(), nullptr);
+  ASSERT_EQ(1U, db.root()->groups_count());
+  EXPECT_NE(db.root()->uuid(), db.root()->Groups()[0]->uuid());
+
+  std::ostringstream output;
+  RandomObfuscator writer(RandomObfuscator::Type::kSalsa20, key);
+  EXPECT_NO_THROW(parser.Write(output, writer, db));
+  EXPECT_NE(output.str().find("child"), std::string::npos);
+}
+
 TEST(RobustnessTest, KdbxXmlGroupCountLimit) {
   auto db = MakeLimitDb(false);
   for (int i = 0; i < 4; ++i)
