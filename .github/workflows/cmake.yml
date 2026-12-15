@@ -98,8 +98,8 @@ jobs:
           ctest -C Debug --output-on-failure
           # The concurrency test executes instrumented code from several
           # threads; non-atomic gcov counters can produce negative deltas.
-          lcov --capture --directory . --output-file coverage.info --ignore-errors mismatch,negative
-          lcov --remove coverage.info '/usr/*' '*/test/*' '*/CMakeFiles/*' --output-file coverage.info --ignore-errors unused,negative
+          lcov --capture --directory . --output-file coverage.info --ignore-errors mismatch,negative,inconsistent
+          lcov --remove coverage.info '/usr/*' '*/test/*' '*/CMakeFiles/*' --output-file coverage.info --ignore-errors unused,negative,inconsistent
 
       - name: Upload coverage to Codecov
         if: matrix.build-type == 'Debug'
@@ -116,7 +116,10 @@ jobs:
       matrix:
         build-type: [Debug, Release]
 
-    runs-on: macos-latest
+    # The arm64 macOS pool is frequently capacity-constrained and cancels
+    # unacquired jobs after ~15 minutes. Pin the supported Intel image, which
+    # also avoids silent runner image migrations.
+    runs-on: macos-15-intel
 
     env:
       CONAN_VERSION: "2.31.2"
@@ -140,7 +143,13 @@ jobs:
           cache-suffix: "${{ matrix.build-type }}"
 
       - name: Configure CMake
-        run: cmake -B build -DCMAKE_BUILD_TYPE=${{ matrix.build-type }} -DCMAKE_CXX_STANDARD=17
+        # The Intel image ships Homebrew OpenSSL in /usr/local/include, which
+        # shadows the Conan headers under -Werror; scope system includes to the
+        # SDK as documented in CONTRIBUTING.md.
+        run: >
+          cmake -B build -DCMAKE_BUILD_TYPE=${{ matrix.build-type }}
+          -DCMAKE_CXX_STANDARD=17
+          -DCMAKE_OSX_SYSROOT="$(xcrun --show-sdk-path)"
 
       # Save the cache immediately after dependency provisioning but before
       # building the project, so that a later build failure does not lose the
