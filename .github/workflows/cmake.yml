@@ -143,7 +143,13 @@ jobs:
           cache-suffix: "${{ matrix.build-type }}"
 
       - name: Configure CMake
-        run: cmake -B build -DCMAKE_BUILD_TYPE=${{ matrix.build-type }} -DCMAKE_CXX_STANDARD=17
+        # The Intel image ships Homebrew OpenSSL in /usr/local/include, which
+        # shadows the Conan headers under -Werror; scope system includes to the
+        # SDK as documented in CONTRIBUTING.md.
+        run: >
+          cmake -B build -DCMAKE_BUILD_TYPE=${{ matrix.build-type }}
+          -DCMAKE_CXX_STANDARD=17
+          -DCMAKE_OSX_SYSROOT="$(xcrun --show-sdk-path)"
 
       # Save the cache immediately after dependency provisioning but before
       # building the project, so that a later build failure does not lose the
