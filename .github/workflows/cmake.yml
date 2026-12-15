@@ -116,9 +116,10 @@ jobs:
       matrix:
         build-type: [Debug, Release]
 
-    # Pin a supported arm64 image so runner image migrations do not silently
-    # change the macOS test environment.
-    runs-on: macos-15
+    # The arm64 macOS pool is frequently capacity-constrained and cancels
+    # unacquired jobs after ~15 minutes. Pin the supported Intel image, which
+    # also avoids silent runner image migrations.
+    runs-on: macos-15-intel
 
     env:
       CONAN_VERSION: "2.31.2"
