@@ -116,7 +116,9 @@ jobs:
       matrix:
         build-type: [Debug, Release]
 
-    runs-on: macos-latest
+    # Pin a supported arm64 image so runner image migrations do not silently
+    # change the macOS test environment.
+    runs-on: macos-15
 
     env:
       CONAN_VERSION: "2.31.2"
