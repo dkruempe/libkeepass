@@ -98,8 +98,8 @@ jobs:
           ctest -C Debug --output-on-failure
           # The concurrency test executes instrumented code from several
           # threads; non-atomic gcov counters can produce negative deltas.
-          lcov --capture --directory . --output-file coverage.info --ignore-errors mismatch,negative
-          lcov --remove coverage.info '/usr/*' '*/test/*' '*/CMakeFiles/*' --output-file coverage.info --ignore-errors unused,negative
+          lcov --capture --directory . --output-file coverage.info --ignore-errors mismatch,negative,inconsistent
+          lcov --remove coverage.info '/usr/*' '*/test/*' '*/CMakeFiles/*' --output-file coverage.info --ignore-errors unused,negative,inconsistent
 
       - name: Upload coverage to Codecov
         if: matrix.build-type == 'Debug'
